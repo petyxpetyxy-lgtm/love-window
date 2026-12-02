@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
@@ -94,6 +94,11 @@
   </section>
 
   <div class="controls">
+    <button class="sound" id="sound" type="button" aria-pressed="true" aria-label="Выключить музыку" title="Музыка">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="sound-label">музыка</span>
+    </button>
+
     <div class="hearts-bar" role="group" aria-label="Сердечки">
       <button class="hbtn h1" id="h1" type="button" title="Засыпать фотографию сердечками">
         <span class="hbtn-heart">
@@ -128,6 +133,7 @@
   <p class="foot">с любовью ♡</p>
 </main>
 
-<script src="app.js?v=8"></script>
+<audio id="song" src="song.m4a" loop preload="auto"></audio>
+<script src="app.js?v=10"></script>
 </body>
 </html>

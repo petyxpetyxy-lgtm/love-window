@@ -598,6 +598,149 @@
   $('#clear').addEventListener('click', clearAll);
 
   /* ============================================================
+     МУЗЫКА И БИТ
+     ============================================================ */
+  var song = $('#song');
+  var soundBtn = $('#sound');
+
+  /*
+    Трек slowed, темп ровный: удар примерно каждые 0.6233 с.
+    Первый бит — на 10-й секунде (после вступления), последний — на 109-й.
+  */
+  var BEAT_START = 10.0;
+  var BEAT_STEP = 0.6233;
+  var BEAT_END = 109.1;
+  var beats = [];
+  for (var bt = BEAT_START; bt <= BEAT_END; bt += BEAT_STEP) beats.push(bt);
+
+  var musicWanted = true;
+  var beatRaf = 0;
+  var beatIdx = 0;
+  var lastAudioT = 0;
+  var beatClassTimer = 0;
+
+  function updateSoundUI() {
+    var playing = !!song && !song.paused && !song.ended;
+    soundBtn.classList.toggle('on', playing);
+    soundBtn.classList.toggle('off', !playing && !musicWanted);
+    soundBtn.classList.toggle('waiting', !playing && musicWanted);
+    soundBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    var label = playing ? 'Выключить музыку' : 'Включить музыку';
+    soundBtn.setAttribute('aria-label', label);
+    soundBtn.title = label;
+  }
+
+  function playMusic() {
+    if (!song) return;
+    musicWanted = true;
+    var p = song.play();
+    if (p && p.catch) {
+      p.catch(function () {
+        /* автозапуск заблокирован — ждём первого касания */
+        updateSoundUI();
+      });
+    }
+    updateSoundUI();
+  }
+
+  function stopBeatLoop() {
+    if (beatRaf) cancelAnimationFrame(beatRaf);
+    beatRaf = 0;
+    stage.classList.remove('beat');
+    clearTimeout(beatClassTimer);
+  }
+
+  function startBeatLoop() {
+    if (beatRaf || !song) return;
+    beatIdx = 0;
+    while (beatIdx < beats.length && beats[beatIdx] < song.currentTime - 0.03) beatIdx++;
+    lastAudioT = song.currentTime;
+    beatRaf = requestAnimationFrame(beatTick);
+  }
+
+  function beatTick() {
+    beatRaf = 0;
+    if (!song || song.paused) return;
+
+    var t = song.currentTime;
+    if (t < lastAudioT - 0.5) beatIdx = 0; /* трек зациклился */
+
+    while (beatIdx < beats.length && beats[beatIdx] <= t + 0.035) {
+      if (beats[beatIdx] >= t - 0.075) onBeat();
+      beatIdx++;
+    }
+
+    lastAudioT = t;
+    beatRaf = requestAnimationFrame(beatTick);
+  }
+
+  function onBeat() {
+    /* фото мягко увеличивается на удар */
+    stage.classList.remove('beat');
+    void stage.offsetWidth;
+    stage.classList.add('beat');
+    clearTimeout(beatClassTimer);
+    beatClassTimer = setTimeout(function () {
+      stage.classList.remove('beat');
+    }, 580);
+
+    /* сердечки подпрыгивают в такт */
+    var hopped = false;
+    for (var i = 0; i < bodies.length; i++) {
+      var b = bodies[i];
+      if (b.dragging) continue;
+
+      var f = b.kind === 'heart' ? 1 : (b.kind === 'big' ? 0.62 : 0.55);
+      var impulse = rand(205, 305) * f;
+
+      if (b.vy > -impulse) b.vy = -impulse;
+      b.vx += rand(-26, 26) * f;
+      b.va += rand(-1.1, 1.1) * f;
+      hopped = true;
+    }
+    if (hopped) kick();
+  }
+
+  if (song) {
+    song.volume = 0.55;
+    song.addEventListener('play', function () {
+      updateSoundUI();
+      startBeatLoop();
+    });
+    song.addEventListener('pause', function () {
+      updateSoundUI();
+      stopBeatLoop();
+    });
+    song.addEventListener('ended', function () {
+      updateSoundUI();
+      stopBeatLoop();
+    });
+
+    /* включаем при первом касании, если браузер не разрешил автозапуск */
+    function unlockMusic(e) {
+      if (e && e.target && e.target.closest && e.target.closest('#sound')) return;
+      if (musicWanted && song.paused) playMusic();
+    }
+    document.addEventListener('pointerdown', unlockMusic, true);
+    document.addEventListener('keydown', function (e) {
+      if (musicWanted && song.paused) playMusic();
+    }, true);
+
+    soundBtn.addEventListener('click', function () {
+      if (song.paused) playMusic();
+      else {
+        musicWanted = false;
+        song.pause();
+      }
+    });
+
+    updateSoundUI();
+    setTimeout(function () {
+      if (musicWanted) playMusic();
+    }, 120);
+  }
+
+  /* ============================================================
      ОТЛАДКА ДЛЯ СКРИНШОТОВ
      ============================================================ */
   var q = new URLSearchParams(location.search);
@@ -615,6 +758,12 @@
   if (q.get('sim') !== null) {
     setTimeout(function () { simulate(parseFloat(q.get('sim')) || 6); }, 5200);
   }
+  if (q.get('beat') !== null) {
+    setTimeout(function () {
+      onBeat();
+      setInterval(onBeat, 640);
+    }, 900);
+  }
   if (q.get('dbg') !== null) {
     setTimeout(function () {
       var d = document.createElement('div');
@@ -625,6 +774,7 @@
         ' stageRect=' + Math.round(stage.getBoundingClientRect().width) + 'x' + Math.round(stage.getBoundingClientRect().height) +
         ' winRect=' + Math.round(windowEl.getBoundingClientRect().width) +
         ' cssW=' + getComputedStyle(windowEl).width +
+        ' song=' + (song ? (song.paused ? 'paused' : 'playing') + '/' + song.currentTime.toFixed(1) : 'none') +
         ' || ' +
         bodies.map(function (b) {
           return b.kind + ':' + Math.round(b.x) + ',' + Math.round(b.y) + ',w' + Math.round(b.w) + ',a' + b.a.toFixed(2);
